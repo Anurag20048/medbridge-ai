@@ -1,0 +1,41 @@
+{
+  "environment": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "database": "SQLite WAL on local storage",
+  "workload": "Sequential REST ADT A04, one tenant and source, no candidate comparisons or external delivery",
+  "workloads": [
+    {
+      "sent": 100,
+      "duration_seconds": 1.6152735539999412,
+      "messages_per_second": 61.90901829127801,
+      "p50_ms": 139,
+      "p95_ms": 186,
+      "p99_ms": 199,
+      "failures": 0,
+      "patient_resources": 100,
+      "duplicate_side_effects": 0
+    },
+    {
+      "sent": 1000,
+      "duration_seconds": 8.580621742999938,
+      "messages_per_second": 116.54167144890158,
+      "p50_ms": 255,
+      "p95_ms": 383,
+      "p99_ms": 408,
+      "failures": 0,
+      "patient_resources": 1000,
+      "duplicate_side_effects": 0
+    },
+    {
+      "sent": 10000,
+      "duration_seconds": 70.70827458199983,
+      "messages_per_second": 141.42616347402281,
+      "p50_ms": 406,
+      "p95_ms": 1437,
+      "p99_ms": 1540,
+      "failures": 0,
+      "patient_resources": 10000,
+      "duplicate_side_effects": 0
+    }
+  ]
+}

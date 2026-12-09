@@ -1,0 +1,12 @@
+.git
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+.venv
+**/*.db*
+**/*.joblib
+.env
+.service-logs

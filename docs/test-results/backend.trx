@@ -1,0 +1,58 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="32ac0b45-f8b0-41a8-a19a-e5d9d995ddab" name="@e1ae60902bf3 2026-12-09 07:18:52" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-09T07:18:52.7673902+00:00" queuing="2026-12-09T07:18:52.7673902+00:00" start="2026-12-09T07:18:51.9745981+00:00" finish="2026-12-09T07:18:52.7733969+00:00" />
+  <TestSettings name="default" id="b9ffe47f-09c9-432e-8c47-a3a975d9387e">
+    <Deployment runDeploymentRoot="_e1ae60902bf3_2026-12-09_07_18_52" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="332eb787-897e-48c3-b6a7-184b94e4ef73" testId="6156bc19-2e71-b629-97c9-19ef2548ac88" testName="MedBridge.Tests.Hl7Tests.RejectsInvalidBirthDates(birth: &quot;1992-07-12&quot;)" computerName="e1ae60902bf3" duration="00:00:00.0008981" startTime="2026-12-09T07:18:52.6279695+00:00" endTime="2026-12-09T07:18:52.6280814+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="332eb787-897e-48c3-b6a7-184b94e4ef73" />
+    <UnitTestResult executionId="014063f9-f464-48b7-9570-0cd81e18dbb5" testId="2e7adc34-9836-3b35-096e-1797ec8bdf54" testName="MedBridge.Tests.Hl7Tests.AuditHashDetectsFieldModification" computerName="e1ae60902bf3" duration="00:00:00.0281607" startTime="2026-12-09T07:18:52.6285004+00:00" endTime="2026-12-09T07:18:52.6486993+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="014063f9-f464-48b7-9570-0cd81e18dbb5" />
+    <UnitTestResult executionId="d07935bb-e895-41bb-b379-c6e4be98daf6" testId="06219500-2b15-d626-9ca5-feb0feecc08d" testName="MedBridge.Tests.Hl7Tests.ReadsEventAndDelimiters" computerName="e1ae60902bf3" duration="00:00:00.0050067" startTime="2026-12-09T07:18:52.6269953+00:00" endTime="2026-12-09T07:18:52.6271948+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d07935bb-e895-41bb-b379-c6e4be98daf6" />
+    <UnitTestResult executionId="36857215-10b2-47be-8840-5138535308e5" testId="532d5399-2ca3-242c-9a77-438c476742f0" testName="MedBridge.Tests.Hl7Tests.AcknowledgementCarriesControlId" computerName="e1ae60902bf3" duration="00:00:00.0155765" startTime="2026-12-09T07:18:52.5905011+00:00" endTime="2026-12-09T07:18:52.6138789+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="36857215-10b2-47be-8840-5138535308e5" />
+    <UnitTestResult executionId="52ed3e95-22b8-4428-9f56-ebe1f05c6a4a" testId="d9730fcc-3de6-bc6d-cf17-c32579b4439e" testName="MedBridge.Tests.Hl7Tests.RejectsInvalidBirthDates(birth: &quot;20260230&quot;)" computerName="e1ae60902bf3" duration="00:00:00.0003210" startTime="2026-12-09T07:18:52.6282182+00:00" endTime="2026-12-09T07:18:52.6283270+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="52ed3e95-22b8-4428-9f56-ebe1f05c6a4a" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="MedBridge.Tests.Hl7Tests.RejectsInvalidBirthDates(birth: &quot;1992-07-12&quot;)" storage="/workspace/scratch/2e37376352d7/medbridge-ai/backend/medbridge.tests/bin/debug/net10.0/medbridge.tests.dll" id="6156bc19-2e71-b629-97c9-19ef2548ac88">
+      <Execution id="332eb787-897e-48c3-b6a7-184b94e4ef73" />
+      <TestMethod codeBase="/workspace/scratch/2e37376352d7/MedBridge-AI/backend/MedBridge.Tests/bin/Debug/net10.0/MedBridge.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="MedBridge.Tests.Hl7Tests" name="RejectsInvalidBirthDates" />
+    </UnitTest>
+    <UnitTest name="MedBridge.Tests.Hl7Tests.ReadsEventAndDelimiters" storage="/workspace/scratch/2e37376352d7/medbridge-ai/backend/medbridge.tests/bin/debug/net10.0/medbridge.tests.dll" id="06219500-2b15-d626-9ca5-feb0feecc08d">
+      <Execution id="d07935bb-e895-41bb-b379-c6e4be98daf6" />
+      <TestMethod codeBase="/workspace/scratch/2e37376352d7/MedBridge-AI/backend/MedBridge.Tests/bin/Debug/net10.0/MedBridge.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="MedBridge.Tests.Hl7Tests" name="ReadsEventAndDelimiters" />
+    </UnitTest>
+    <UnitTest name="MedBridge.Tests.Hl7Tests.AcknowledgementCarriesControlId" storage="/workspace/scratch/2e37376352d7/medbridge-ai/backend/medbridge.tests/bin/debug/net10.0/medbridge.tests.dll" id="532d5399-2ca3-242c-9a77-438c476742f0">
+      <Execution id="36857215-10b2-47be-8840-5138535308e5" />
+      <TestMethod codeBase="/workspace/scratch/2e37376352d7/MedBridge-AI/backend/MedBridge.Tests/bin/Debug/net10.0/MedBridge.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="MedBridge.Tests.Hl7Tests" name="AcknowledgementCarriesControlId" />
+    </UnitTest>
+    <UnitTest name="MedBridge.Tests.Hl7Tests.AuditHashDetectsFieldModification" storage="/workspace/scratch/2e37376352d7/medbridge-ai/backend/medbridge.tests/bin/debug/net10.0/medbridge.tests.dll" id="2e7adc34-9836-3b35-096e-1797ec8bdf54">
+      <Execution id="014063f9-f464-48b7-9570-0cd81e18dbb5" />
+      <TestMethod codeBase="/workspace/scratch/2e37376352d7/MedBridge-AI/backend/MedBridge.Tests/bin/Debug/net10.0/MedBridge.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="MedBridge.Tests.Hl7Tests" name="AuditHashDetectsFieldModification" />
+    </UnitTest>
+    <UnitTest name="MedBridge.Tests.Hl7Tests.RejectsInvalidBirthDates(birth: &quot;20260230&quot;)" storage="/workspace/scratch/2e37376352d7/medbridge-ai/backend/medbridge.tests/bin/debug/net10.0/medbridge.tests.dll" id="d9730fcc-3de6-bc6d-cf17-c32579b4439e">
+      <Execution id="52ed3e95-22b8-4428-9f56-ebe1f05c6a4a" />
+      <TestMethod codeBase="/workspace/scratch/2e37376352d7/MedBridge-AI/backend/MedBridge.Tests/bin/Debug/net10.0/MedBridge.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="MedBridge.Tests.Hl7Tests" name="RejectsInvalidBirthDates" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="6156bc19-2e71-b629-97c9-19ef2548ac88" executionId="332eb787-897e-48c3-b6a7-184b94e4ef73" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="2e7adc34-9836-3b35-096e-1797ec8bdf54" executionId="014063f9-f464-48b7-9570-0cd81e18dbb5" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="06219500-2b15-d626-9ca5-feb0feecc08d" executionId="d07935bb-e895-41bb-b379-c6e4be98daf6" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="532d5399-2ca3-242c-9a77-438c476742f0" executionId="36857215-10b2-47be-8840-5138535308e5" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d9730fcc-3de6-bc6d-cf17-c32579b4439e" executionId="52ed3e95-22b8-4428-9f56-ebe1f05c6a4a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="5" executed="5" passed="5" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.0)
+[xUnit.net 00:00:00.07]   Discovering: MedBridge.Tests
+[xUnit.net 00:00:00.13]   Discovered:  MedBridge.Tests
+[xUnit.net 00:00:00.16]   Starting:    MedBridge.Tests
+[xUnit.net 00:00:00.24]   Finished:    MedBridge.Tests
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

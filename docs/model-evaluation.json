@@ -1,0 +1,25 @@
+{
+  "model": "synthetic-logistic-v1",
+  "examples": 1000,
+  "threshold": 0.65,
+  "C": 10.0,
+  "precision": 0.9960159362549801,
+  "recall": 1.0,
+  "f1": 0.998003992015968,
+  "roc_auc": 1.0,
+  "pr_auc_average_precision": 1.0,
+  "brier": 0.002684159139021142,
+  "confusion_matrix": [
+    [
+      498,
+      2
+    ],
+    [
+      0,
+      500
+    ]
+  ],
+  "false_positive_rate": 0.004,
+  "false_negative_rate": 0.0,
+  "batch_ms_per_pair": 0.00039620400002604583
+}

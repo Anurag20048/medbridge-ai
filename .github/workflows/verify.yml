@@ -1,0 +1,49 @@
+name: Verify MedBridge
+on:
+  pull_request:
+  push:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r ai-service/requirements-dev.txt
+      - run: dotnet build backend/MedBridge.sln -warnaserror:NU1903,NU1904
+      - run: dotnet test backend/MedBridge.sln --no-build --logger 'trx;LogFileName=backend-tests.trx'
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend run build
+      - run: npm --prefix frontend audit --audit-level=high
+      - run: python train.py && python -m pytest -q --junitxml=../ai-test-results.xml
+        working-directory: ai-service
+      - run: python -m pytest -q tests --junitxml=integration-test-results.xml
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: python tests/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-report
+          path: |
+            *-test-results.xml
+            backend/**/TestResults/*.trx
+            frontend/test-results/
+  container-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f docker-compose.dev.yml build
+        env:
+          MEDBRIDGE_ADMIN_PASSWORD: synthetic-ci-build-only
