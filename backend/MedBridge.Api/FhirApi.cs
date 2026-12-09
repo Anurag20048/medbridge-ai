@@ -21,12 +21,14 @@ public static class FhirApi
             resourceType = "CapabilityStatement", status = "active", date = "2026-12-09", kind = "instance",
             fhirVersion = "4.0.1", format = new[] { "json" },
             implementation = new { description = "MedBridge AI local FHIR endpoint" },
-            rest = new[] { new { mode = "server", resource = Types.Select(type => new { type,
+            rest = new[] { new { mode = "server", interaction = new[] { new { code = "transaction",
+                documentation = "Atomic unconditional POST for supported resource types, up to 25 entries." } }, resource = Types.Select(type => new { type,
                 interaction = new[] { "read", "vread", "history-instance", "search-type", "create", "update", "delete" }
                     .Select(code => new { code }),
                 searchParam = new[] { new { name = "identifier", type = "token" },
                     new { name = "status", type = "token" }, new { name = "_id", type = "token" } } }) } }
         }));
+        api.MapPost("/fhir", Transact);
         api.MapGet("/fhir/{type}", Search);
         api.MapGet("/fhir/{type}/{id}", Read);
         api.MapGet("/fhir/{type}/{id}/_history", History);
@@ -117,18 +119,10 @@ public static class FhirApi
     private static async Task<IResult> Write(Store db, ClaimsPrincipal user, HttpContext http, string type, string? id, JsonElement body)
     {
         if (!Types.Contains(type)) return Error(404, "not-supported", "Unsupported resource type.");
-        try
-        {
-            var parsed = FhirJsonDeserializer.DEFAULT.DeserializeResource(body.GetRawText());
-            if (parsed.TypeName != type || id is not null && parsed.Id != id)
-                return Error(400, "invalid", "Resource type and update ID must match the request URL.");
-        }
-        catch (Exception error) when (error is DeserializationFailedException or JsonException or ArgumentException)
-        {
-            return Error(400, "invalid", "The request did not pass FHIR R4 SDK parsing and model validation.");
-        }
+        if (Parse(body.GetRawText()) is not { } parsed || parsed.TypeName != type || id is not null && parsed.Id != id)
+            return Error(400, "invalid", "The resource must pass FHIR R4 parsing and match the URL type and ID.");
         var json = JsonNode.Parse(body.GetRawText())!.AsObject();
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        await using var transaction = await db.BeginWriteAsync();
         var org = Org(user);
         var resource = id is null ? null : await db.Resources.SingleOrDefaultAsync(x => x.Id == id && x.Org == org && x.Type == type);
         if (id is not null && resource is null) return Error(404, "not-found", "Resource unavailable.");
@@ -137,13 +131,8 @@ public static class FhirApi
             return Error(412, "conflict", "Supply the current version in If-Match.");
         if (resource is not null && IsGenerated(resource))
             return Error(409, "conflict", "Modify this message-generated resource through its source workflow.");
-        foreach (var reference in References(json))
-        {
-            var parts = reference.Split('/');
-            if (parts.Length != 2 || !await db.Resources.AnyAsync(x =>
-                x.Org == org && x.Type == parts[0] && x.Id == parts[1] && !x.Deleted))
-                return Error(400, "not-found", "Every reference must resolve to an active resource in this organization.");
-        }
+        if (!await ReferencesResolve(db, org, References(json)))
+            return Error(400, "not-found", "Every reference must resolve to an active resource in this organization.");
         if (resource is null)
         {
             resource = new Resource { Org = org, Type = type, Id = Guid.NewGuid().ToString("N") };
@@ -160,9 +149,82 @@ public static class FhirApi
         return Results.Text(resource.Json, "application/fhir+json", statusCode: status);
     }
 
+    private static async Task<IResult> Transact(Store db, ClaimsPrincipal user, JsonElement body)
+    {
+        if (Parse(body.GetRawText()) is not global::Hl7.Fhir.Model.Bundle { Type: global::Hl7.Fhir.Model.Bundle.BundleType.Transaction })
+            return Error(400, "invalid", "Supply a valid FHIR R4 transaction Bundle.");
+        var json = JsonNode.Parse(body.GetRawText())!.AsObject();
+        if (json["entry"] is not JsonArray { Count: >= 1 and <= 25 } entries)
+            return Error(400, "invalid", "A transaction requires 1–25 entries.");
+
+        var organization = Org(user);
+        var aliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var work = new List<(Resource Row, JsonObject Body)>();
+        for (var index = 0; index < entries.Count; index++)
+        {
+            if (entries[index] is not JsonObject entry || entry["resource"] is not JsonObject item ||
+                entry["request"] is not JsonObject request || request.Count != 2 ||
+                request["method"]?.GetValue<string>() != "POST" ||
+                item["resourceType"]?.GetValue<string>() is not { } type ||
+                !Types.Contains(type) || request["url"]?.GetValue<string>() != type)
+                return Error(400, "not-supported", $"Entry {index + 1} must be an unconditional POST of a supported resource.");
+            var resource = new Resource { Org = organization, Type = type, Id = Guid.NewGuid().ToString("N") };
+            if (entry["fullUrl"]?.GetValue<string>() is { } alias)
+            {
+                if (!alias.StartsWith("urn:uuid:", StringComparison.OrdinalIgnoreCase) ||
+                    !Guid.TryParseExact(alias[9..], "D", out _) || !aliases.TryAdd(alias, $"{type}/{resource.Id}"))
+                    return Error(400, "invalid", $"Entry {index + 1} must use a unique urn:uuid fullUrl.");
+            }
+            item["id"] = resource.Id;
+            work.Add((resource, item));
+        }
+        var created = work.Select(item => $"{item.Row.Type}/{item.Row.Id}").ToHashSet(StringComparer.Ordinal);
+        await using var transaction = await db.BeginWriteAsync();
+        foreach (var (row, item) in work)
+        {
+            foreach (var reference in ReferenceNodes(item))
+                if (aliases.TryGetValue(reference["reference"]!.GetValue<string>(), out var replacement))
+                    reference["reference"] = replacement;
+            if (!await ReferencesResolve(db, organization, References(item).Where(reference => !created.Contains(reference))))
+                return Error(400, "not-found", "Every reference must resolve within the Bundle or to an active resource in this organization.");
+            if (Parse(item.ToJsonString()) is not { } parsed || parsed.TypeName != row.Type)
+                return Error(400, "invalid", "A transaction resource did not pass FHIR R4 model validation.");
+            db.Resources.Add(row);
+            Revise(db, row, item, 201);
+        }
+        var id = Guid.NewGuid().ToString("N");
+        await db.Log(organization, Actor(user), "FHIR transaction committed", id);
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return Fhir(new { resourceType = "Bundle", id, type = "transaction-response",
+            entry = work.Select(item => new { response = new { status = "201 Created",
+                location = $"{item.Row.Type}/{item.Row.Id}/_history/1", etag = Tag(1) } }) });
+    }
+
+    private static global::Hl7.Fhir.Model.Resource? Parse(string body)
+    {
+        try { return FhirJsonDeserializer.DEFAULT.DeserializeResource(body); }
+        catch (Exception error) when (error is DeserializationFailedException or JsonException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static async Task<bool> ReferencesResolve(Store db, string org, IEnumerable<string> references)
+    {
+        foreach (var reference in references.Distinct())
+        {
+            var parts = reference.Split('/');
+            if (parts.Length != 2 || !await db.Resources.AnyAsync(x => x.Org == org &&
+                x.Type == parts[0] && x.Id == parts[1] && !x.Deleted))
+                return false;
+        }
+        return true;
+    }
+
     private static async Task<IResult> Delete(Store db, ClaimsPrincipal user, HttpContext http, string type, string id)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        await using var transaction = await db.BeginWriteAsync();
         var resource = await db.Resources.SingleOrDefaultAsync(x => x.Id == id && x.Org == Org(user) && x.Type == type);
         if (resource is null) return Error(404, "not-found", "Resource unavailable.");
         if (resource.Deleted) return Results.NoContent();
@@ -180,20 +242,20 @@ public static class FhirApi
         return Results.NoContent();
     }
 
-    private static IEnumerable<string> References(JsonNode? json)
+    private static IEnumerable<string> References(JsonNode? json) =>
+        ReferenceNodes(json).Select(reference => reference["reference"]!.GetValue<string>());
+
+    private static IEnumerable<JsonObject> ReferenceNodes(JsonNode? json)
     {
         if (json is JsonObject obj)
         {
+            if (obj["reference"] is JsonValue value && value.TryGetValue<string>(out _)) yield return obj;
             foreach (var entry in obj)
-            {
-                if (entry.Key == "reference" && entry.Value is JsonValue value && value.TryGetValue<string>(out var text))
-                    yield return text;
-                else foreach (var child in References(entry.Value)) yield return child;
-            }
+                foreach (var child in ReferenceNodes(entry.Value)) yield return child;
         }
         else if (json is JsonArray array)
             foreach (var element in array)
-                foreach (var child in References(element)) yield return child;
+                foreach (var child in ReferenceNodes(element)) yield return child;
     }
 
     private static bool IsGenerated(Resource resource)
@@ -211,7 +273,7 @@ public static class FhirApi
         issue = new[] { new { severity = "error", code, diagnostics } } }, status);
     private static async Task LogRead(Store db, ClaimsPrincipal user, string action, string id)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        await using var transaction = await db.BeginWriteAsync();
         await db.Log(Org(user), Actor(user), action, id);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();

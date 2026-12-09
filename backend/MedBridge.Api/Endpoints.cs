@@ -38,7 +38,7 @@ public static partial class Endpoints
             { name = user.Identity!.Name, role = user.FindFirstValue(ClaimTypes.Role), organization = Org(user) });
         secure.MapPost("/auth/logout", async (HttpContext http, Store db) =>
         {
-            await using var transaction = await db.Database.BeginTransactionAsync();
+            await using var transaction = await db.BeginWriteAsync();
             var account = await db.Accounts.FindAsync(Actor(http.User));
             if (account is not null) account.Revision++;
             await db.Log(Org(http.User), Actor(http.User), "Logout and session revocation", Actor(http.User));
@@ -92,7 +92,7 @@ public static partial class Endpoints
     {
         var name = input.Name?.Trim().ToLowerInvariant() ?? "";
         if (name.Length is < 1 or > 50 || input.Password is not { Length: >= 1 and <= 128 }) return Invalid("Enter a username and password.");
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        await using var transaction = await db.BeginWriteAsync();
         var account = await db.Accounts.SingleOrDefaultAsync(x => x.Name == name);
         var verification = hasher.VerifyHashedPassword(account ?? Dummy, account?.Password ?? DummyHash, input.Password);
         if (account is null || !account.Active || account.LockedUntil > Now || verification == PasswordVerificationResult.Failed)
@@ -127,7 +127,7 @@ public static partial class Endpoints
         var name = input.Name?.Trim().ToLowerInvariant() ?? "";
         if (!Identifier().IsMatch(name) || input.Password is not { Length: >= 14 and <= 128 } || !Roles.Contains(input.Role))
             return Invalid("Use a 3–50 character username, a 14–128 character password, and a supported role.");
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        await using var transaction = await db.BeginWriteAsync();
         if (await db.Accounts.AnyAsync(x => x.Name == name)) return Results.Conflict();
         var account = new Account { Name = name, Org = Org(user), Role = input.Role! };
         account.Password = hasher.HashPassword(account, input.Password);
@@ -140,7 +140,7 @@ public static partial class Endpoints
 
     private static async Task<IResult> SetActive(Store db, ClaimsPrincipal user, string id, ActiveInput input)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        await using var transaction = await db.BeginWriteAsync();
         var account = await db.Accounts.SingleOrDefaultAsync(x => x.Org == Org(user) && x.Id == id);
         if (account is null) return await DenyLookup(db, user, id, transaction);
         if (account.Id == Actor(user)) return Invalid("You cannot change your own account status.");
@@ -170,7 +170,7 @@ public static partial class Endpoints
         var name = input.Name?.Trim() ?? "";
         if (!Identifier().IsMatch(name) || input.Kind is not ("EHR" or "Laboratory" or "Billing" or "Appointment"))
             return Invalid("Provide a source identifier and a valid system type.");
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        await using var transaction = await db.BeginWriteAsync();
         if (await db.Connections.AnyAsync(x => x.Org == Org(user) && x.Name == name)) return Results.Conflict();
         var source = new Connection { Org = Org(user), Name = name, Kind = input.Kind };
         db.Connections.Add(source);
@@ -189,7 +189,7 @@ public static partial class Endpoints
     {
         if (input.Raw is not { Length: >= 1 and <= 64_000 } || string.IsNullOrWhiteSpace(input.Source))
             return Invalid("Choose a source and supply an HL7 message of up to 64,000 characters.");
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        await using var transaction = await db.BeginWriteAsync();
         if (!await db.Connections.AnyAsync(x => x.Org == org && x.Id == input.Source))
         {
             await db.Log(org, actor, "Source lookup denied or missing", Audit.HashText(input.Source));
@@ -245,7 +245,7 @@ public static partial class Endpoints
 
     private static async Task<IResult> MessageDetail(Store db, ClaimsPrincipal user, string id)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        await using var transaction = await db.BeginWriteAsync();
         var message = await db.Messages.SingleOrDefaultAsync(x => x.Org == Org(user) && x.Id == id);
         if (message is null) return await DenyLookup(db, user, id, transaction);
         var attempts = await db.Attempts.Where(x => x.MessageId == id).OrderBy(x => x.Id).ToListAsync();
@@ -259,7 +259,7 @@ public static partial class Endpoints
 
     private static async Task<IResult> Replay(Store db, ClaimsPrincipal user, string id)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        await using var transaction = await db.BeginWriteAsync();
         var message = await db.Messages.SingleOrDefaultAsync(x => x.Org == Org(user) && x.Id == id);
         if (message is null) return await DenyLookup(db, user, id, transaction);
         if (message.Type == "Invalid" || message.State is not ("Transformed" or "Dead-lettered"))
@@ -279,7 +279,7 @@ public static partial class Endpoints
 
     private static async Task<IResult> RetryDelivery(Store db, ClaimsPrincipal user, string id)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        await using var transaction = await db.BeginWriteAsync();
         var job = await db.Deliveries.SingleOrDefaultAsync(x => x.Org == Org(user) && x.MessageId == id);
         if (job is null) return await DenyLookup(db, user, id, transaction);
         if (job.State != "Failed") return Results.Conflict(new { error = "Only failed deliveries can be retried." });
@@ -295,7 +295,7 @@ public static partial class Endpoints
 
     private static async Task<IResult> Decide(Store db, ClaimsPrincipal user, string id, string decision)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        await using var transaction = await db.BeginWriteAsync();
         var org = Org(user);
         var review = await db.Reviews.SingleOrDefaultAsync(x => x.Org == org && x.Id == id);
         if (review is null) return await DenyLookup(db, user, id, transaction);
@@ -350,7 +350,7 @@ public static partial class Endpoints
             .Select(x => new { x.Id, x.Type, x.State, x.Received, x.Completed }).ToListAsync();
         var csv = new StringBuilder("id,type,state,received_utc_ms,completed_utc_ms\r\n");
         foreach (var row in rows) csv.AppendLine(FormattableString.Invariant($"{row.Id},{row.Type},{row.State},{row.Received},{row.Completed}"));
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        await using var transaction = await db.BeginWriteAsync();
         await db.Log(Org(user), Actor(user), "Operations CSV exported", rows.Count.ToString());
         await db.SaveChangesAsync();
         await transaction.CommitAsync();

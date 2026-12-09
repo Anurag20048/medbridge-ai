@@ -30,3 +30,14 @@ The benchmark sent sequential REST ADT A04 messages to a single tenant and sourc
 ## Matcher evaluation
 
 The held-out synthetic pair set contained 500 matches and 500 nonmatches. At the 0.65 score threshold, the model flagged all 500 matches and 2 nonmatches. Precision was 0.996, recall was 1.0 and F1 was 0.998. The generator intentionally uses simplified identity variants, and these measurements describe its generated data. [Evaluation output](model-evaluation.json)
+
+## PostgreSQL, OpenTelemetry and transaction Bundle update
+
+| Final verification | Result |
+| --- | --- |
+| .NET solution build | Passed, no warnings |
+| Backend xUnit | 5 passed |
+| SQLite live integration and OTLP suite | 10 passed |
+| PostgreSQL test matrix | 8 passed, 2 SQLite-file-specific cases skipped |
+
+The PostgreSQL run used an embedded PostgreSQL 19 beta server on Linux and a fresh database. The CI job and Compose integration overlay specify PostgreSQL 17. This environment had no Docker runtime, so the Compose stack and Grafana dashboards were not run end to end. The OTLP test verified delivery of worker metrics and traces to a local HTTP receiver. The FHIR transaction test verified rollback on a broken reference and persistence of rewritten references on success.

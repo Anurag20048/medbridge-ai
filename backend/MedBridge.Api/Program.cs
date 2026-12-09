@@ -10,7 +10,20 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 var database = builder.Configuration.GetConnectionString("Store") ?? "Data Source=medbridge.db;Default Timeout=10";
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 270_000);
-builder.Services.AddDbContext<Store>(options => options.UseSqlite(database));
+switch (builder.Configuration["DatabaseProvider"] ?? "Sqlite")
+{
+    case "Sqlite":
+        builder.Services.AddDbContext<Store>(options => options.UseSqlite(database));
+        break;
+    case "PostgreSQL":
+        var connection = builder.Configuration.GetConnectionString("Store");
+        if (string.IsNullOrWhiteSpace(connection))
+            throw new InvalidOperationException("Set ConnectionStrings__Store for PostgreSQL.");
+        builder.Services.AddDbContext<Store, PostgresStore>(options => options.UseNpgsql(connection));
+        break;
+    default:
+        throw new InvalidOperationException("DatabaseProvider must be Sqlite or PostgreSQL.");
+}
 builder.Services.AddScoped<PasswordHasher<Account>>();
 builder.Services.AddHttpClient("matcher", client =>
 {
@@ -62,12 +75,14 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 15, Window = TimeSpan.FromMinutes(1) }));
 });
 
+Telemetry.Register(builder);
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<Store>();
     await db.Database.MigrateAsync();
-    await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
+    if (db.Database.IsSqlite()) await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
+    await using var bootstrap = await db.BeginWriteAsync();
     var password = builder.Configuration["MEDBRIDGE_ADMIN_PASSWORD"];
     var tenantSetup = args.Contains("--add-tenant");
     var firstAccount = !await db.Accounts.AnyAsync();
@@ -85,6 +100,7 @@ using (var scope = app.Services.CreateScope())
         await db.Log(account.Org, "bootstrap", "Account created", account.Id);
         await db.SaveChangesAsync();
     }
+    await bootstrap.CommitAsync();
 }
 if (args.Contains("--initialize") || args.Contains("--add-tenant")) return;
 app.UseExceptionHandler();

@@ -46,7 +46,7 @@ public sealed class DeliveryWorker(IServiceScopeFactory scopes, IHttpClientFacto
         {
             error = "Destination unavailable.";
         }
-        await using var transaction = await db.Database.BeginTransactionAsync(stop);
+        await using var transaction = await db.BeginWriteAsync(stop);
         job.Tries++;
         job.Error = error ?? "";
         job.State = error is null ? "Delivered" : job.Tries >= 4 ? "Failed" : "Pending";

@@ -40,6 +40,7 @@ During setup, choose an administrator password of 14–128 characters. Sign in a
 | Model health | [http://127.0.0.1:8010/health](http://127.0.0.1:8010/health) |
 
 See the [walkthrough](docs/guide.md) for a synthetic registration, duplicate identity candidate, linked lab result, simulator commands, and backup. The walkthrough includes Linux setup and optional local Compose commands.
+The [PostgreSQL integration overlay](docs/integration-mode.md) adds PostgreSQL, OpenTelemetry, Prometheus and Grafana.
 
 ## Data flow
 

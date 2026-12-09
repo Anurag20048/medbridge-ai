@@ -2,10 +2,11 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace MedBridge;
 
-public sealed class Store(DbContextOptions<Store> options) : DbContext(options)
+public class Store(DbContextOptions options) : DbContext(options)
 {
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Connection> Connections => Set<Connection>();
@@ -38,6 +39,23 @@ public sealed class Store(DbContextOptions<Store> options) : DbContext(options)
         model.Entity<Audit>().HasIndex(x => new { x.Org, x.Previous }).IsUnique();
     }
 
+    public async Task<IDbContextTransaction> BeginWriteAsync(CancellationToken cancellation = default)
+    {
+        var transaction = await Database.BeginTransactionAsync(cancellation);
+        if (!Database.IsNpgsql()) return transaction;
+        try
+        {
+            // Serialize state changes and audit appends across PostgreSQL sessions.
+            await Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(638949771)", cancellation);
+            return transaction;
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
     public async Task Log(string org, string actor, string action, string target)
     {
         var previous = await Audits.Where(x => x.Org == org).OrderByDescending(x => x.Id)
@@ -48,6 +66,8 @@ public sealed class Store(DbContextOptions<Store> options) : DbContext(options)
         Audits.Add(entry);
     }
 }
+
+public sealed class PostgresStore(DbContextOptions<PostgresStore> options) : Store(options);
 
 public sealed class Account
 {

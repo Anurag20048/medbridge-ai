@@ -44,6 +44,9 @@ class Instance:
                     "MEDBRIDGE_ADMIN_PASSWORD": self.secret, "MatcherUrl": f"http://127.0.0.1:{self.ai_port}/",
                     "ASPNETCORE_URLS": f"http://127.0.0.1:{self.api_port}",
                     "Logging__LogLevel__Default": "Warning"}
+        postgres = os.environ.get("MEDBRIDGE_TEST_POSTGRES")
+        if postgres:
+            self.env.update(DatabaseProvider="PostgreSQL", ConnectionStrings__Store=postgres)
         self.dotnet = os.environ.get("MEDBRIDGE_DOTNET", "dotnet")
         self.dll = ROOT / "backend/MedBridge.Api/bin/Debug/net10.0/MedBridge.Api.dll"
         self.active = []
@@ -212,6 +215,7 @@ def test_mllp_restart_and_organization_isolation(instance):
     assert httpx.post(f"http://127.0.0.1:{app.api_port}/api/v1/auth/login", json={}, trust_env=False).status_code == 403
 
 
+@pytest.mark.skipif(bool(os.environ.get("MEDBRIDGE_TEST_POSTGRES")), reason="Covers the SQLite on-disk retry state.")
 def test_roll_back_inflight_work(instance):
     app = instance
     lab = app.source("restart-lab", "Laboratory")
@@ -294,6 +298,7 @@ def test_fhir_search_version_and_delete(instance):
     assert app.client.get("/fhir/metadata").json()["fhirVersion"] == "4.0.1"
 
 
+@pytest.mark.skipif(bool(os.environ.get("MEDBRIDGE_TEST_POSTGRES")), reason="Covers SQLite snapshot and restore.")
 def test_verified_snapshot_and_restore(instance, tmp_path):
     sys.path.insert(0, str(ROOT / "scripts"))
     from backup import copy_database
@@ -321,3 +326,37 @@ def test_billing_simulator(instance):
     assert claim.json()["patient"]["reference"] == "Patient/" + patient
     coverage = instance.client.get("/fhir/" + claim.json()["insurance"][0]["coverage"]["reference"])
     assert coverage.json()["beneficiary"]["reference"] == "Patient/" + patient
+
+
+def test_atomic_fhir_transaction_and_local_reference_rewrite(instance):
+    from uuid import uuid4
+
+    app = instance
+    patient_alias = "urn:uuid:" + str(uuid4())
+    observation = {
+        "resource": {
+            "resourceType": "Observation",
+            "status": "final",
+            "code": {"text": "Synthetic measurement"},
+            "subject": {"reference": patient_alias},
+        },
+        "request": {"method": "POST", "url": "Observation"},
+    }
+    patient = {
+        "fullUrl": patient_alias,
+        "resource": {"resourceType": "Patient", "identifier": [{"value": "BUNDLE-TEST-001"}]},
+        "request": {"method": "POST", "url": "Patient"},
+    }
+    bundle = {"resourceType": "Bundle", "type": "transaction", "entry": [patient, observation]}
+    headers = {"X-MedBridge": "1", "Content-Type": "application/fhir+json"}
+    observation["resource"]["subject"]["reference"] = "Patient/missing"
+    failed = app.client.post("/fhir", json=bundle, headers=headers)
+    assert failed.status_code == 400, failed.text
+    assert app.client.get("/fhir/Patient?identifier=BUNDLE-TEST-001").json()["total"] == 0
+    observation["resource"]["subject"]["reference"] = patient_alias
+    success = app.client.post("/fhir", json=bundle, headers=headers)
+    assert success.status_code == 200, success.text
+    results = success.json()
+    assert results["type"] == "transaction-response"
+    patient_link, observation_link = [entry["response"]["location"].split("/_history/")[0] for entry in results["entry"]]
+    assert app.client.get("/fhir/" + observation_link).json()["subject"]["reference"] == patient_link

@@ -1,0 +1,51 @@
+services:
+  backend:
+    environment:
+      DatabaseProvider: PostgreSQL
+      ConnectionStrings__Store: Host=postgres;Database=medbridge;Username=medbridge;Password=${MEDBRIDGE_POSTGRES_PASSWORD:?Set the PostgreSQL password}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4317
+    depends_on:
+      postgres:
+        condition: service_healthy
+      collector:
+        condition: service_started
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: medbridge
+      POSTGRES_USER: medbridge
+      POSTGRES_PASSWORD: ${MEDBRIDGE_POSTGRES_PASSWORD:?Set the PostgreSQL password}
+    volumes: [medbridge-postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -U, medbridge, -d, medbridge]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.137.0
+    command: [--config=/etc/otelcol-contrib/config.yaml]
+    volumes: [./infrastructure/observability/collector.yml:/etc/otelcol-contrib/config.yaml:ro]
+    restart: unless-stopped
+  prometheus:
+    image: prom/prometheus:v3.6.0
+    volumes:
+      - ./infrastructure/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - medbridge-prometheus:/prometheus
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana:12.2.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${MEDBRIDGE_GRAFANA_PASSWORD:?Set the Grafana admin password}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - medbridge-grafana:/var/lib/grafana
+      - ./infrastructure/observability/grafana/datasource.yml:/etc/grafana/provisioning/datasources/medbridge.yml:ro
+      - ./infrastructure/observability/grafana/provider.yml:/etc/grafana/provisioning/dashboards/medbridge.yml:ro
+      - ./infrastructure/observability/grafana/dashboard.json:/var/lib/grafana/dashboards/medbridge.json:ro
+    restart: unless-stopped
+volumes:
+  medbridge-postgres:
+  medbridge-prometheus:
+  medbridge-grafana:

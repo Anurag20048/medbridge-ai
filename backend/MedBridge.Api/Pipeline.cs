@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR;
@@ -41,6 +42,7 @@ public sealed class Pipeline(IServiceScopeFactory scopes, ILogger<Pipeline> logg
 
     private static async Task Process(IServiceProvider services, Store db, string id, CancellationToken stop)
     {
+        using var activity = Telemetry.Activities.StartActivity("transform-message", ActivityKind.Internal);
         // Fetch matching evidence before opening the write transaction. No side effects
         // are committed until the input is reloaded and its state checked again.
         var snapshot = await db.Messages.AsNoTracking().SingleAsync(x => x.Id == id, stop);
@@ -79,7 +81,7 @@ public sealed class Pipeline(IServiceScopeFactory scopes, ILogger<Pipeline> logg
             }
         }
 
-        await using var transaction = await db.Database.BeginTransactionAsync(stop);
+        await using var transaction = await db.BeginWriteAsync(stop);
         var message = await db.Messages.SingleAsync(x => x.Id == id, stop);
         if (message.State is not ("Queued" or "Retry scheduled")) return;
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -142,6 +144,8 @@ public sealed class Pipeline(IServiceScopeFactory scopes, ILogger<Pipeline> logg
         await db.Log(message.Org, "worker", message.State, id);
         await db.SaveChangesAsync(stop);
         await transaction.CommitAsync(stop);
+        Telemetry.Record(message.State);
+        activity?.SetTag("medbridge.outcome", message.State);
         await services.GetRequiredService<IHubContext<Updates>>().Clients.Group(message.Org)
             .SendAsync("status", new { id, message.State }, stop);
     }
